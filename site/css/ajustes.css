@@ -1,0 +1,12 @@
+body{margin:0}
+a{color:#0b0d17}a:hover{color:#3d5aff}
+aside nav a{transition:background .25s,color .25s,padding .4s cubic-bezier(.16,1,.3,1)}aside nav a:hover{background:#1a2038!important;color:#fff!important;padding-left:18px!important}aside nav a svg{transition:transform .5s cubic-bezier(.16,1,.3,1)}aside nav a:hover svg{transform:scale(1.18) rotate(-6deg)}
+button,main a{transition:transform .35s cubic-bezier(.16,1,.3,1),filter .25s,box-shadow .35s}button:not(:disabled):hover,main section a:hover{transform:translateY(-2px);filter:brightness(1.14);box-shadow:0 12px 28px -10px rgba(61,90,255,.75)}button:not(:disabled):active{transform:scale(.97)}
+main section{transition:box-shadow .4s}main section:hover{box-shadow:inset 0 0 0 1px #3d5aff!important}main section>div{transition:background .25s}label{transition:padding .35s cubic-bezier(.16,1,.3,1)}label:hover{padding-left:6px}:focus-visible{outline:3px solid #ff5a36;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.lng button:hover{background:rgba(255,255,255,.16)!important}.lng button[aria-pressed=true]:hover{background:#3d5aff!important}.lng button:focus-visible{outline:2px solid #fff;outline-offset:2px}@media(max-width:700px){header>div{gap:12px 14px!important}header .lng{margin-left:auto}}@media(max-width:380px){header>div{gap:10px 8px!important}header .lng button{min-width:36px!important;padding:0 6px!important}section:first-of-type h1{font-size:54px!important}}
+form label:hover,div>label:hover{padding-left:0}.row{transition:background .3s}.row:hover{background:#161c38}.row summary{list-style:none;cursor:pointer}.row summary::-webkit-details-marker{display:none}.row .ch{transition:transform .4s cubic-bezier(.16,1,.3,1)}.row[open] .ch{transform:rotate(90deg)}
+input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid #8ea1ff;outline-offset:2px}input::placeholder{color:#8a93b5}
+.seg button:hover{background:#262d4d!important}table tr{transition:background .25s}tbody tr:hover{background:#161c38}
+@media(max-width:600px){.r2{flex-wrap:wrap}}
+.back svg{transition:transform .4s cubic-bezier(.16,1,.3,1)}.back:hover{color:#9fb0ff!important}.back:hover svg{transform:translateX(-5px)}
