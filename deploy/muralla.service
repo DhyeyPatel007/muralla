@@ -1,0 +1,19 @@
+# Example systemd unit for the client's Linux server: /etc/systemd/system/muralla.service
+# Put the secrets in /etc/muralla.env (owner root, mode 600).
+[Unit]
+Description=Muralla security console
+After=network-online.target
+
+[Service]
+User=muralla
+EnvironmentFile=/etc/muralla.env
+ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning /srv/muralla/app/server.mjs
+Restart=on-failure
+StateDirectory=muralla
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

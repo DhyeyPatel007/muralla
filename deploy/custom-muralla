@@ -1,0 +1,3 @@
+#!/bin/sh
+# Wazuh integration. Copy to /var/ossec/integrations/custom-muralla (owner root:wazuh, mode 750).
+curl -fsS -m 10 -H "Authorization: Bearer $2" -H "content-type: application/json" --data-binary @"$1" "$3"

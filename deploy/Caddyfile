@@ -1,0 +1,24 @@
+# Example for Caddy 2. Change the two names. Caddy gets the HTTPS certificates by itself.
+# Not tested on a live server yet: run "caddy validate" first.
+
+# 1. The public website
+www.example.pe {
+	root * /srv/muralla/site
+	encode zstd gzip
+	file_server
+	header {
+		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+	handle_errors {
+		rewrite * /404.html
+		file_server
+	}
+}
+
+# 2. The client's console. This belongs on the CLIENT's server, reachable only from its own network.
+muralla.entity.pe {
+	reverse_proxy 127.0.0.1:8080
+}
