@@ -1,0 +1,13 @@
+{
+  "name": "muralla",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "demo": "node start-demo.mjs",
+    "site": "node serve-site.mjs",
+    "app": "node app/server.mjs",
+    "test": "node --test app/test.mjs"
+  }
+}
