@@ -25,6 +25,18 @@ const cfg = {
   drillStep: Number(env.DRILL_STEP_MS || 1900),
 };
 const log = (level, msg, extra = {}) => console.log(JSON.stringify({ t: new Date().toISOString(), level, msg, ...extra }));
+if (!Number.isInteger(cfg.port) || cfg.port < 1 || cfg.port > 65535) {
+  log('fatal', 'PORT must be an integer between 1 and 65535');
+  process.exit(1);
+}
+if (!Number.isInteger(cfg.retention) || cfg.retention < 1) {
+  log('fatal', 'RETENTION_DAYS must be a positive integer');
+  process.exit(1);
+}
+if (!Number.isFinite(cfg.drillStep) || cfg.drillStep <= 0) {
+  log('fatal', 'DRILL_STEP_MS must be a positive number');
+  process.exit(1);
+}
 if (cfg.hook && (!/^https:\/\//.test(cfg.hook) || cfg.hookKey.length < 24)) {
   log('fatal', 'RESPONSE_WEBHOOK must be https and RESPONSE_SECRET at least 24 characters');
   process.exit(1);

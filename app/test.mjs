@@ -3,7 +3,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHmac } from 'node:crypto';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -114,3 +114,9 @@ test('cutting rows off the end of the log is noticed', async () => {
   const C = await boot(18103, {}, B.dir); C.jar = B.jar; assert.equal((await C.call('/audit')).body.check.ok, false); await C.stop();
 });
 test('refuses to start without an admin password', async () => { const B = spawn(process.execPath, ['server.mjs'], { cwd: import.meta.dirname, env: { PATH: process.env.PATH, DATA_DIR: mkdtempSync(join(tmpdir(), 'mur-')) } }); assert.equal(await new Promise((r) => B.on('exit', r)), 1); });
+test('refuses to start with invalid numeric config, without side effects', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mur-'));
+  const B = spawn(process.execPath, ['server.mjs'], { cwd: import.meta.dirname, env: { PATH: process.env.PATH, DATA_DIR: dir, RETENTION_DAYS: '-1' } });
+  assert.equal(await new Promise((r) => B.on('exit', r)), 1);
+  assert.deepEqual(readdirSync(dir), [], 'invalid config must fail before creating data files');
+});
