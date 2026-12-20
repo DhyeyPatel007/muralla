@@ -8,6 +8,6 @@
     "demo": "node start-demo.mjs",
     "site": "node serve-site.mjs",
     "app": "node app/server.mjs",
-    "test": "node --test app/test.mjs"
+    "test": "node --test app/test.mjs serve-site.test.mjs"
   }
 }
