@@ -217,6 +217,9 @@ function drill(who) {
 /* Connectors */
 const str = (v, n = 120) => (v === undefined || v === null ? null : String(v).slice(0, n));
 function fromWazuh(a) {
+  if (!a.rule || typeof a.rule !== 'object' || Array.isArray(a.rule)) throw new Http(400, 'bad_row');
+  if (a.rule.groups !== undefined && !Array.isArray(a.rule.groups)) throw new Http(400, 'bad_row');
+  if ((a.agent !== undefined && (typeof a.agent !== 'object' || a.agent === null)) || (a.data !== undefined && (typeof a.data !== 'object' || a.data === null))) throw new Http(400, 'bad_row');
   const g = a.rule.groups || [], d = a.data || {};
   const type = g.includes('authentication_failed') || g.includes('authentication_failures') ? 'login_failed' : g.includes('authentication_success') ? 'login_ok' : g.includes('syscheck') ? 'file_changed' : 'alert';
   const ts = Date.parse(a.timestamp);
@@ -355,7 +358,7 @@ async function api(req, res, path, ip) {
     if (rows.length > 5000 || rows.some((r) => !r || typeof r !== 'object')) throw new Http(400, 'bad_rows');
     if (path !== '/api/ingest') return send(res, 200, { added: tx(() => importNuclei(rows)) });
     const list = rows.flatMap((r) => (Array.isArray(r.events) ? r.events : [r]));
-    if (list.length > 5000) throw new Http(400, 'bad_rows');
+    if (list.length > 5000 || list.some((r) => !r || typeof r !== 'object' || Array.isArray(r))) throw new Http(400, 'bad_rows');
     const n = tx(() => list.reduce((a, r) => a + (record(r.rule ? fromWazuh(r) : fromNative(r)) ? 1 : 0), 0));
     return send(res, 202, { accepted: n, duplicate: list.length - n });
   }

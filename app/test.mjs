@@ -48,6 +48,9 @@ test('bad input gets a clean error', async () => {
   assert.equal((await A.call("/incidents/1'--")).code, 404);
   assert.equal((await A.ingest([], 'wrong')).code, 401);
   assert.equal((await A.ingest('[1,2]')).code, 400);
+  for (const rows of [[{ rule: 'sshd' }], [{ rule: { groups: 'authentication_failed' } }], [{ rule: {}, agent: 'core' }], [{ events: [null] }], [{ events: [{ type: 'alert', system: 'Core' }, 7] }]]) {
+    assert.equal((await A.ingest(rows)).code, 400, JSON.stringify(rows));
+  }
 });
 test('drill runs the real detection path to the end', async () => {
   assert.equal((await A.call('/drill', {})).code, 202);
