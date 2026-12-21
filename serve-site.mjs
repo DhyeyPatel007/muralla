@@ -1,6 +1,6 @@
 // Serves ./site for local use and small deployments. Node 22+, no packages.
 import http from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -18,7 +18,12 @@ http.createServer(async (req, res) => {
   const file = join(root, path);
   try {
     if (!file.startsWith(root + sep)) throw 0;
+    const st = await stat(file);
+    if (!st.isFile()) throw 0;
+    const etag = `"${st.size.toString(16)}-${Math.floor(st.mtimeMs).toString(16)}"`;
+    const h = { ...headers, 'content-type': types[extname(file)] || 'application/octet-stream', etag, 'cache-control': extname(file) === '.woff2' ? 'public, max-age=31536000' : 'no-cache' };
+    if (req.headers['if-none-match'] === etag) return res.writeHead(304, h).end();
     const body = await readFile(file);
-    res.writeHead(200, { ...headers, 'content-type': types[extname(file)] || 'application/octet-stream', 'cache-control': extname(file) === '.woff2' ? 'public, max-age=31536000' : 'no-cache' }).end(req.method === 'HEAD' ? undefined : body);
+    res.writeHead(200, h).end(req.method === 'HEAD' ? undefined : body);
   } catch { res.writeHead(404, { ...headers, 'content-type': types['.html'] }).end(await readFile(join(root, '404.html'))); }
 }).listen(port, host, () => console.log(`Muralla site: http://${host}:${port}`));

@@ -9,8 +9,8 @@ let server;
 
 // Raw http.request so traversal paths reach the server exactly as written;
 // fetch/URL would normalise dot segments away before sending.
-const req = (method, path) => new Promise((resolve, reject) => {
-  const r = http.request({ host: '127.0.0.1', port: PORT, method, path }, (res) => {
+const req = (method, path, headers = {}) => new Promise((resolve, reject) => {
+  const r = http.request({ host: '127.0.0.1', port: PORT, method, path, headers }, (res) => {
     let body = '';
     res.setEncoding('utf8');
     res.on('data', (d) => (body += d));
@@ -89,4 +89,14 @@ test('non-GET/HEAD methods are refused, unknown and malformed paths handled', as
   assert.match(missing.headers['content-type'], /^text\/html/);
   assert.equal(missing.headers['x-content-type-options'], 'nosniff');
   assert.equal((await req('GET', '/%E0%A4%A')).status, 400);
+});
+
+test('conditional requests get 304 with a matching ETag', async () => {
+  const first = await req('GET', '/');
+  assert.ok(first.headers.etag, 'responses carry an ETag');
+  const again = await req('GET', '/', { 'if-none-match': first.headers.etag });
+  assert.equal(again.status, 304);
+  assert.equal(again.body, '');
+  const stale = await req('GET', '/', { 'if-none-match': '"stale"' });
+  assert.equal(stale.status, 200);
 });
