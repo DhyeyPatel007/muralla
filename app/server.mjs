@@ -459,7 +459,7 @@ function housekeeping() {
   const now = Date.now();
   q('DELETE FROM sessions WHERE expires<?').run(now); q('DELETE FROM events WHERE ts<?').run(now - cfg.retention * 864e5);
   const dir = join(cfg.data, 'backups'), f = join(dir, new Date(now).toISOString().slice(0, 10) + '.db');
-  if (!existsSync(f)) { db.prepare('VACUUM INTO ?').run(f); readdirSync(dir).sort().slice(0, -14).forEach((x) => unlinkSync(join(dir, x))); log('info', 'backup written', { file: f }); }
+  if (!existsSync(f)) { db.prepare('VACUUM INTO ?').run(f); readdirSync(dir).filter((x) => /^\d{4}-\d{2}-\d{2}\.db$/.test(x)).sort().slice(0, -14).forEach((x) => unlinkSync(join(dir, x))); log('info', 'backup written', { file: f }); }
 }
 const stop = () => { log('info', 'stopping'); timers.forEach(clearTimeout); for (const r of streams.keys()) r.end(); server.close(() => { db.close(); process.exit(0); }); setTimeout(() => process.exit(0), 4000).unref(); };
 process.on('SIGTERM', stop); process.on('SIGINT', stop);

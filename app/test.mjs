@@ -3,7 +3,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHmac } from 'node:crypto';
-import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -122,4 +122,15 @@ test('refuses to start with invalid numeric config, without side effects', async
   const B = spawn(process.execPath, ['server.mjs'], { cwd: import.meta.dirname, env: { PATH: process.env.PATH, DATA_DIR: dir, RETENTION_DAYS: '-1' } });
   assert.equal(await new Promise((r) => B.on('exit', r)), 1);
   assert.deepEqual(readdirSync(dir), [], 'invalid config must fail before creating data files');
+});
+test('backup pruning only removes old dated database backups', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mur-'));
+  mkdirSync(join(dir, 'backups'));
+  writeFileSync(join(dir, 'backups', 'notes.txt'), 'keep me');
+  for (let d = 1; d <= 16; d++) writeFileSync(join(dir, 'backups', `2020-01-${String(d).padStart(2, '0')}.db`), 'old');
+  const B = await boot(18104, {}, dir); await B.stop();
+  const files = readdirSync(join(dir, 'backups')).sort();
+  assert.ok(files.includes('notes.txt'), 'unrelated files in backups/ must survive pruning');
+  assert.equal(files.filter((f) => /^\d{4}-\d{2}-\d{2}\.db$/.test(f)).length, 14, 'keeps the 14 newest dated backups');
+  assert.ok(!files.includes('2020-01-01.db'));
 });
