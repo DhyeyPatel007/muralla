@@ -105,6 +105,8 @@ test('real alerts: Wazuh format, duplicates, honest containment, restart, tamper
   const nu = { 'template-id': 'cve-x', host: 'https://web.caja.pe', 'matched-at': 'https://web.caja.pe/a', info: { name: '<img src=x onerror=alert(1)>', severity: 'high' } };
   const im = () => B.call('/import/nuclei', JSON.stringify(nu) + '\n' + JSON.stringify(nu), { authorization: 'Bearer ' + B.token });
   assert.equal((await im()).body.added, 1); assert.equal((await im()).body.added, 0);
+  const nu2 = { ...nu, 'template-id': 'cve-y', info: { name: 'Mixed case severity', severity: 'CRITICAL' } };
+  assert.equal((await B.call('/import/nuclei', JSON.stringify(nu2), { authorization: 'Bearer ' + B.token })).body.added, 1, 'severity casing must not drop findings');
   assert.ok((await B.call('/audit')).body.check.ok);
   await B.stop(); const C = await boot(18102, {}, B.dir); C.jar = B.jar;
   assert.equal((await C.state()).incidents[0].closed > 0, true, 'data and session survive a restart'); assert.ok((await C.call('/audit')).body.check.ok); await C.stop();

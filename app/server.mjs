@@ -233,7 +233,7 @@ function fromNative(e) {
 function importNuclei(rows) {
   let added = 0;
   for (const r of rows) {
-    const sev = { critical: 'high', high: 'high', medium: 'medium', low: 'low' }[r.info?.severity];
+    const sev = { critical: 'high', high: 'high', medium: 'medium', low: 'low' }[String(r.info?.severity || '').trim().toLowerCase()];
     if (!sev || !r['template-id']) continue;
     let host = str(r.host || r['matched-at'] || 'web', 200);
     try { host = new URL(host).hostname; } catch { /* already a bare host */ }
