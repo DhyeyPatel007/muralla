@@ -22,7 +22,9 @@ http.createServer(async (req, res) => {
     if (!st.isFile()) throw 0;
     const etag = `"${st.size.toString(16)}-${Math.floor(st.mtimeMs).toString(16)}"`;
     const h = { ...headers, 'content-type': types[extname(file)] || 'application/octet-stream', etag, 'cache-control': extname(file) === '.woff2' ? 'public, max-age=31536000' : 'no-cache' };
-    if (req.headers['if-none-match'] === etag) return res.writeHead(304, h).end();
+    const inm = req.headers['if-none-match'];
+    // RFC 9110 weak comparison: "*" or any list entry, W/ prefix ignored.
+    if (inm && (inm.trim() === '*' || inm.split(',').some((t) => t.trim().replace(/^W\//, '') === etag))) return res.writeHead(304, h).end();
     const body = await readFile(file);
     res.writeHead(200, h).end(req.method === 'HEAD' ? undefined : body);
   } catch { res.writeHead(404, { ...headers, 'content-type': types['.html'] }).end(await readFile(join(root, '404.html'))); }

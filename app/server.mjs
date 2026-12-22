@@ -420,7 +420,9 @@ const server = http.createServer({ requestTimeout: 30000, headersTimeout: 10000,
     if (path.startsWith('/api/')) return await api(req, res, path, ip);
     const f = files[path]; if (!f || !['GET', 'HEAD'].includes(req.method)) throw new Http(404, 'not_found');
     const h = { ...HEAD, 'content-type': f.type, etag: f.tag, 'cache-control': 'no-cache' };
-    if (req.headers['if-none-match'] === f.tag) { res.writeHead(304, h); return res.end(); }
+    const inm = req.headers['if-none-match'];
+    // RFC 9110 weak comparison: "*" or any list entry, W/ prefix ignored.
+    if (inm && (inm.trim() === '*' || inm.split(',').some((t) => t.trim().replace(/^W\//, '') === f.tag))) { res.writeHead(304, h); return res.end(); }
     res.writeHead(200, h); res.end(req.method === 'HEAD' ? undefined : f.body);
   } catch (e) {
     const known = e instanceof Http;

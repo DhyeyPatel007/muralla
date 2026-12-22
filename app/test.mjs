@@ -31,6 +31,11 @@ test('nothing is readable without signing in', async () => {
 });
 test('security headers and unknown paths', async () => {
   const r = await fetch(A.base + '/'); assert.match(r.headers.get('content-security-policy'), /default-src 'none'/);
+  const etag = r.headers.get('etag'); assert.ok(etag);
+  for (const inm of [etag, `W/${etag}`, `"stale", ${etag}`, '*']) {
+    assert.equal((await fetch(A.base + '/', { headers: { 'if-none-match': inm } })).status, 304, inm);
+  }
+  assert.equal((await fetch(A.base + '/', { headers: { 'if-none-match': '"stale"' } })).status, 200);
   for (const p of ['/server.mjs', '/..%2fserver.mjs', '/data/muralla.db', '/../server.mjs']) assert.equal((await fetch(A.base + p)).status, 404);
 });
 test('sign in, cookie flags, cross-site writes refused', async () => {

@@ -99,4 +99,12 @@ test('conditional requests get 304 with a matching ETag', async () => {
   assert.equal(again.body, '');
   const stale = await req('GET', '/', { 'if-none-match': '"stale"' });
   assert.equal(stale.status, 200);
+  // Weak validators, lists and "*" must also match (RFC 9110).
+  for (const inm of [`W/${first.headers.etag}`, `"stale", ${first.headers.etag}`, '*']) {
+    const r = await req('GET', '/', { 'if-none-match': inm });
+    assert.equal(r.status, 304, inm);
+    assert.equal(r.body, '', inm);
+  }
+  const staleList = await req('GET', '/', { 'if-none-match': '"a", W/"b"' });
+  assert.equal(staleList.status, 200);
 });
