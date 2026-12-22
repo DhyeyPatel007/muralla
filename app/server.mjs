@@ -132,6 +132,7 @@ setInterval(() => { for (const [r, sid] of streams) { if (!q('SELECT 1 x FROM se
 const TASKS = ['sbs', 'scope', 'anpd', 'clients', 'second'];
 const MIN = 60000;
 function assetId(name) {
+  if (name !== undefined && name !== null && typeof name !== 'string' && typeof name !== 'number') throw new Http(400, 'bad_row');
   const n = String(name || 'Sin nombre').trim().slice(0, 60) || 'Sin nombre';
   const row = q('SELECT id FROM assets WHERE name=?').get(n);
   if (row) return row.id;
@@ -215,26 +216,39 @@ function drill(who) {
 }
 
 /* Connectors */
-const str = (v, n = 120) => (v === undefined || v === null ? null : String(v).slice(0, n));
+// Ingest fields must be scalars: an object/array/boolean would otherwise be
+// stored as "[object Object]" / "true" and pollute actor and asset grouping.
+const str = (v, n = 120) => {
+  if (v === undefined || v === null) return null;
+  if (typeof v !== 'string' && typeof v !== 'number') throw new Http(400, 'bad_row');
+  return String(v).slice(0, n);
+};
+const num = (v) => {
+  if (v === undefined || v === null) return NaN;
+  if (typeof v !== 'number' && typeof v !== 'string') throw new Http(400, 'bad_row');
+  return Number(v);
+};
 function fromWazuh(a) {
   if (!a.rule || typeof a.rule !== 'object' || Array.isArray(a.rule)) throw new Http(400, 'bad_row');
   if (a.rule.groups !== undefined && !Array.isArray(a.rule.groups)) throw new Http(400, 'bad_row');
-  if ((a.agent !== undefined && (typeof a.agent !== 'object' || a.agent === null)) || (a.data !== undefined && (typeof a.data !== 'object' || a.data === null))) throw new Http(400, 'bad_row');
+  if ((a.agent !== undefined && (typeof a.agent !== 'object' || a.agent === null || Array.isArray(a.agent))) || (a.data !== undefined && (typeof a.data !== 'object' || a.data === null || Array.isArray(a.data)))) throw new Http(400, 'bad_row');
   const g = a.rule.groups || [], d = a.data || {};
   const type = g.includes('authentication_failed') || g.includes('authentication_failures') ? 'login_failed' : g.includes('authentication_success') ? 'login_ok' : g.includes('syscheck') ? 'file_changed' : 'alert';
   const ts = Date.parse(a.timestamp);
-  return { ts: Number.isFinite(ts) ? Math.min(ts, Date.now()) : Date.now(), asset: assetId(a.agent?.name), source: 'wazuh', type, level: Math.max(0, Math.min(16, Number(a.rule.level) || 0)), actor: str(d.dstuser || d.srcuser || d.win?.eventdata?.targetUserName), ip: str(d.srcip || d.win?.eventdata?.ipAddress, 45), text: str(a.rule.description, 240), ext: a.id ? 'wz:' + str(a.id, 80) : null };
+  return { ts: Number.isFinite(ts) ? Math.min(ts, Date.now()) : Date.now(), asset: assetId(a.agent?.name), source: 'wazuh', type, level: Math.max(0, Math.min(16, num(a.rule.level) || 0)), actor: str(d.dstuser || d.srcuser || d.win?.eventdata?.targetUserName), ip: str(d.srcip || d.win?.eventdata?.ipAddress, 45), text: str(a.rule.description, 240), ext: a.id ? 'wz:' + str(a.id, 80) : null };
 }
 function fromNative(e) {
   if (!['login_failed', 'login_ok', 'export', 'file_changed', 'alert'].includes(e.type)) throw new Http(400, 'bad_type');
   const ts = Date.parse(e.time);
-  return { ts: Number.isFinite(ts) ? Math.min(ts, Date.now()) : Date.now(), asset: assetId(e.system), source: str(e.source || 'api', 40), type: e.type, level: Math.max(0, Math.min(16, Number(e.level) || 3)), actor: str(e.account), ip: str(e.ip, 45), n: Math.max(0, Math.min(1e12, Math.trunc(Number(e.count)) || 0)), text: str(e.text, 240), ext: e.id ? 'api:' + str(e.id, 80) : null };
+  return { ts: Number.isFinite(ts) ? Math.min(ts, Date.now()) : Date.now(), asset: assetId(e.system), source: str(e.source || 'api', 40), type: e.type, level: Math.max(0, Math.min(16, num(e.level) || 3)), actor: str(e.account), ip: str(e.ip, 45), n: Math.max(0, Math.min(1e12, Math.trunc(num(e.count)) || 0)), text: str(e.text, 240), ext: e.id ? 'api:' + str(e.id, 80) : null };
 }
 function importNuclei(rows) {
   let added = 0;
   for (const r of rows) {
     const sev = { critical: 'high', high: 'high', medium: 'medium', low: 'low' }[String(r.info?.severity || '').trim().toLowerCase()];
     if (!sev || !r['template-id']) continue;
+    // Skip (like a missing severity) rather than store coerced objects.
+    if ([r['template-id'], r.host, r['matched-at'], r.info?.name].some((v) => v !== undefined && v !== null && typeof v !== 'string' && typeof v !== 'number')) continue;
     let host = str(r.host || r['matched-at'] || 'web', 200);
     try { host = new URL(host).hostname; } catch { /* already a bare host */ }
     const x = q('INSERT INTO weak(asset,title,level,source,found,ext) VALUES(?,?,?,?,?,?) ON CONFLICT(ext) DO UPDATE SET fixed=NULL,by=NULL WHERE fixed IS NOT NULL').run(assetId(host), str(r.info.name || r['template-id'], 160), sev, 'nuclei', Date.now(), sha(r['template-id'] + '|' + (r['matched-at'] || host)));
@@ -383,10 +397,10 @@ async function api(req, res, path, ip) {
   if (key === 'GET /api/audit') return send(res, 200, { rows: q('SELECT seq,ts,who,action,detail,hash FROM audit ORDER BY seq DESC LIMIT 100').all(), check: verifyAudit() });
   if (key === 'POST /api/drill') { need(me, 'admin', 'analyst'); drill(me.email); changed(); return send(res, 202, { ok: true }); }
   if (key === 'POST /api/auto') { need(me, 'admin'); const b = await json(req); meta('auto', b.on ? 1 : 0); audit(me.email, 'auto', b.on ? 'on' : 'off'); changed(); return send(res, 200, { ok: true }); }
-  if (key === 'POST /api/assets') { need(me, 'admin'); const n = String((await json(req)).name || '').trim(); if (n.length < 2 || n.length > 60) throw new Http(400, 'bad_name'); if (q('SELECT 1 x FROM assets WHERE name=?').get(n)) throw new Http(409, 'exists'); assetId(n); audit(me.email, 'asset_add', n); changed(); return send(res, 201, { ok: true }); }
+  if (key === 'POST /api/assets') { need(me, 'admin'); const rawName = (await json(req)).name; const n = (typeof rawName === 'string' ? rawName : '').trim(); if (n.length < 2 || n.length > 60) throw new Http(400, 'bad_name'); if (q('SELECT 1 x FROM assets WHERE name=?').get(n)) throw new Http(409, 'exists'); assetId(n); audit(me.email, 'asset_add', n); changed(); return send(res, 201, { ok: true }); }
   if (key === 'POST /api/users') {
-    need(me, 'admin'); const b = await json(req), email = String(b.email || '').trim().toLowerCase(), pw = String(b.password || '');
-    if (!/^[^\s@]{1,64}@[^\s@]+\.[^\s@]+$/.test(email) || !['admin', 'analyst', 'auditor'].includes(b.role) || pw.length < 12 || pw.length > 200) throw new Http(400, 'bad_user');
+    need(me, 'admin'); const b = await json(req), email = (typeof b.email === 'string' ? b.email : '').trim().toLowerCase(), pw = typeof b.password === 'string' ? b.password : '';
+    if (!/^[^\s@]{1,64}@[^\s@]+\.[^\s@]+$/.test(email) || !['admin', 'analyst', 'auditor'].includes(b.role) || pw.length < 12 || pw.length > 200 || (b.name !== undefined && typeof b.name !== 'string')) throw new Http(400, 'bad_user');
     if (q('SELECT 1 x FROM users WHERE email=?').get(email)) throw new Http(409, 'exists');
     await addUser(email, str(b.name || email, 60), b.role, pw); audit(me.email, 'user_add', `${email} ${b.role}`); changed(); return send(res, 201, { ok: true });
   }

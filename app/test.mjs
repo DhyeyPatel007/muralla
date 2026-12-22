@@ -54,9 +54,17 @@ test('bad input gets a clean error', async () => {
   assert.equal((await A.call("/incidents/1'--")).code, 404);
   assert.equal((await A.ingest([], 'wrong')).code, 401);
   assert.equal((await A.ingest('[1,2]')).code, 400);
-  for (const rows of [[{ rule: 'sshd' }], [{ rule: { groups: 'authentication_failed' } }], [{ rule: {}, agent: 'core' }], [{ events: [null] }], [{ events: [{ type: 'alert', system: 'Core' }, 7] }]]) {
+  for (const rows of [[{ rule: 'sshd' }], [{ rule: { groups: 'authentication_failed' } }], [{ rule: {}, agent: 'core' }], [{ events: [null] }], [{ events: [{ type: 'alert', system: 'Core' }, 7] }],
+    // Non-scalar fields must not be coerced to "[object Object]" / "true".
+    [{ type: 'alert', system: 'Core', account: {} }], [{ type: 'alert', system: {} }],
+    [{ type: 'export', system: 'Core', account: 'x', count: {} }], [{ type: 'alert', system: 'Core', level: [13] }],
+    [{ rule: { level: 5, groups: [] }, agent: { name: 'core' }, data: { dstuser: {} } }],
+    [{ rule: { level: 5, groups: [] }, agent: ['core'] }], [{ rule: { level: true, groups: [] } }]]) {
     assert.equal((await A.ingest(rows)).code, 400, JSON.stringify(rows));
   }
+  assert.equal((await A.call('/assets', { name: {} })).code, 400);
+  assert.equal((await A.call('/users', { email: 'obj@b.pe', password: {}, role: 'auditor' })).code, 400);
+  assert.equal((await A.call('/users', { email: 'obj@b.pe', password: PW, role: 'auditor', name: {} })).code, 400);
 });
 test('drill runs the real detection path to the end', async () => {
   assert.equal((await A.call('/drill', {})).code, 202);
