@@ -365,7 +365,9 @@ async function api(req, res, path, ip) {
   limit('api:' + ip, 600, MIN);
   if (M !== 'GET') {
     const o = req.headers.origin;
-    if (req.headers['x-muralla'] !== '1' || (o && new URL(o).host !== req.headers.host)) throw new Http(403, 'origin');
+    let originHost = null;
+    if (o) { try { originHost = new URL(o).host; } catch { originHost = ''; } }
+    if (req.headers['x-muralla'] !== '1' || (o && originHost !== req.headers.host)) throw new Http(403, 'origin');
   }
   if (key === 'POST /api/login') return login(req, res, ip);
   if (key === 'GET /api/hello') return send(res, 200, { org: cfg.org, demo: cfg.demo });

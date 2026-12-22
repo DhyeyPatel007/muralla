@@ -40,6 +40,7 @@ test('sign in, cookie flags, cross-site writes refused', async () => {
   assert.equal((await A.login()).code, 200);
   assert.equal((await A.call('/drill', {}, { 'x-muralla': '' })).code, 403);
   assert.equal((await A.call('/drill', {}, { origin: 'https://evil.example' })).code, 403);
+  assert.equal((await A.call('/drill', {}, { origin: 'not a url' })).code, 403, 'malformed Origin is a refusal, not a 500');
 });
 test('bad input gets a clean error', async () => {
   assert.equal((await A.call('/assets', '{bad')).code, 400);
